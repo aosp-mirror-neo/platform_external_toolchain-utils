@@ -8,4 +8,5 @@ google-genai==1.54.0
 # Dev dependencies (e.g., for presubmits)
 mypy==1.18.2
 pytest==8.3.3
+pytest-xdist==3.8.0
 types-PyYAML==6.0.12.20250915
