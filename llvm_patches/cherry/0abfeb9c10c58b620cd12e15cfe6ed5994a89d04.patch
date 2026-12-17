@@ -1,0 +1,91 @@
+From bb51fc95b316be8e3e3b4912c41aeb09eb265af2 Mon Sep 17 00:00:00 2001
+From: crostc-worker
+ <crostc-worker@crostc-chrotomation.iam.gserviceaccount.com>
+Date: Tue, 8 Dec 2026 18:49:49 +0800
+Subject: [PATCH] [Clang] Fix a concept normalization bug (#250099)
+
+When building parameter mapping for C++2c folded constraints, we remove
+their packs for subsequent transforms. However in e731908c4f8 we applied
+that to NTTP and introduced an unexpected side effect when transform
+undeduced auto types. That in turn breaks the 'state machine' of
+template argument deduction and I think it's unnecessary at all to
+transform those NTTP types in the end.
+
+So we removed that type transform. As a drive by this reverts 13138b3cb90
+because we now have a fine-grained parameter mapping cache which is no
+longer subject to the bug that fixed.
+
+This is a regression on trunk so no release note.
+
+Fixes https://github.com/llvm/llvm-project/issues/249779
+
+patch.cherry: true
+patch.metadata.author: Younan Zhang <zyn7109@gmail.com>
+patch.metadata.original_sha: 0abfeb9c10c58b620cd12e15cfe6ed5994a89d04
+patch.platforms: chromiumos
+patch.version_range.from: 637762
+patch.version_range.until: 651173
+
+---
+ clang/lib/Sema/SemaConcept.cpp       | 15 ++-------------
+ clang/test/SemaTemplate/concepts.cpp | 12 ++++++++++++
+ 2 files changed, 14 insertions(+), 13 deletions(-)
+
+diff --git a/clang/lib/Sema/SemaConcept.cpp b/clang/lib/Sema/SemaConcept.cpp
+index b592e7075afc..bd9bf215dceb 100644
+--- a/clang/lib/Sema/SemaConcept.cpp
++++ b/clang/lib/Sema/SemaConcept.cpp
+@@ -293,10 +293,7 @@ public:
+ 
+     assert(E->getTemplateArgs() == nullptr &&
+            "Template arguments for NTTP decl?");
+-    auto *TSI = inherited::TransformType(NTTP->getTypeSourceInfo());
+-    if (!TSI)
+-      return ExprError();
+-
++    auto *TSI = NTTP->getTypeSourceInfo();
+     auto *D = NonTypeTemplateParmDecl::Create(
+         SemaRef.getASTContext(), NTTP->getDeclContext(),
+         NTTP->getInnerLocStart(), NTTP->getLocation(),
+@@ -2650,15 +2647,7 @@ bool Sema::IsAtLeastAsConstrained(const NamedDecl *D1,
+   }
+ 
+   SubsumptionChecker SC(*this);
+-  // Associated declarations are used as a cache key in the event they were
+-  // normalized earlier during concept checking. However we cannot reuse these
+-  // cached results if any of the template depths have been adjusted.
+-  const NamedDecl *DeclAC1 = D1, *DeclAC2 = D2;
+-  if (Depth2 > Depth1)
+-    DeclAC1 = nullptr;
+-  else if (Depth1 > Depth2)
+-    DeclAC2 = nullptr;
+-  std::optional<bool> Subsumes = SC.Subsumes(DeclAC1, AC1, DeclAC2, AC2);
++  std::optional<bool> Subsumes = SC.Subsumes(D1, AC1, D2, AC2);
+   if (!Subsumes) {
+     // Normalization failed
+     return true;
+diff --git a/clang/test/SemaTemplate/concepts.cpp b/clang/test/SemaTemplate/concepts.cpp
+index 4e7001b5c519..eb1e5362c12b 100644
+--- a/clang/test/SemaTemplate/concepts.cpp
++++ b/clang/test/SemaTemplate/concepts.cpp
+@@ -2130,6 +2130,18 @@ decltype(P(pair<int>())) g;
+ 
+ }
+ 
++namespace GH249779 {
++
++template<auto V> concept Arg = (V == 2);
++template<auto... Args> concept C = (... && Arg<Args>);
++static_assert(C<2, 2>);
++
++static_assert(C<1>);
++// expected-error@-1 {{static assertion failed}}
++// expected-note@-2 {{because}}
++// expected-note@-6 {{because}} expected-note@-7 {{because}}
++}
++
+ namespace GH226663 {
+ namespace N1 {
+ template <typename T>
+-- 
+2.39.5

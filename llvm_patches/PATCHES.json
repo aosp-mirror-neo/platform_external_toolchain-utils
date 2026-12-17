@@ -1269,5 +1269,37 @@
       "from": 639965,
       "until": 652409
     }
+  },
+  {
+    "metadata": {
+      "author": "ykiko <ykiko@clice.io>",
+      "info": [],
+      "original_sha": "372dc97670f7b3ce422dc26e5f626b2711426e8d",
+      "title": "[libc++][format] Don't leave the output buffer full after a bulk write (#226791)"
+    },
+    "platforms": [
+      "chromiumos"
+    ],
+    "rel_patch_path": "cherry/372dc97670f7b3ce422dc26e5f626b2711426e8d.patch",
+    "version_range": {
+      "from": 614150,
+      "until": 637128
+    }
+  },
+  {
+    "metadata": {
+      "author": "Younan Zhang <zyn7109@gmail.com>",
+      "info": [],
+      "original_sha": "0abfeb9c10c58b620cd12e15cfe6ed5994a89d04",
+      "title": "[Clang] Fix a concept normalization bug (#250099)"
+    },
+    "platforms": [
+      "chromiumos"
+    ],
+    "rel_patch_path": "cherry/0abfeb9c10c58b620cd12e15cfe6ed5994a89d04.patch",
+    "version_range": {
+      "from": 637762,
+      "until": 651173
+    }
   }
 ]
